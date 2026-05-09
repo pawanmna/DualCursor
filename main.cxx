@@ -11,6 +11,7 @@ using namespace Gdiplus;
 
 static HWND   g_hwnd = nullptr;
 static HHOOK  g_mouseHook = nullptr;
+static ULONG_PTR g_gdiplusToken = 0;
 static POINT  g_realPrev = {0, 0};
 static POINT  g_virtualPos = {0, 0};
 static bool   g_initialized = false;
@@ -159,6 +160,10 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam)
 
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int)
 {
+    GdiplusStartupInput gdiplusStartupInput;
+    if (GdiplusStartup(&g_gdiplusToken, &gdiplusStartupInput, nullptr) != Ok)
+        return 3;
+
     vx = GetSystemMetrics(SM_XVIRTUALSCREEN);
     vy = GetSystemMetrics(SM_YVIRTUALSCREEN);
     vw = GetSystemMetrics(SM_CXVIRTUALSCREEN);
@@ -181,7 +186,10 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int)
     );
 
     if (!hwnd)
+    {
+        GdiplusShutdown(g_gdiplusToken);
         return 1;
+    }
 
     g_hwnd = hwnd;
 
@@ -191,7 +199,11 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int)
 
     g_mouseHook = SetWindowsHookExW(WH_MOUSE_LL, MouseHookProc, nullptr, 0);
     if (!g_mouseHook)
+    {
+        DestroyWindow(hwnd);
+        GdiplusShutdown(g_gdiplusToken);
         return 2;
+    }
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0))
@@ -201,5 +213,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR, int)
     }
 
     UnhookWindowsHookEx(g_mouseHook);
+    GdiplusShutdown(g_gdiplusToken);
     return 0;
 }
